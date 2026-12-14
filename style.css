@@ -54,7 +54,18 @@ summary small{font-weight:400;font-size:14px;color:var(--mute);margin-left:auto}
 #v-map .hint{padding:0 16px}
 #map{height:calc(100vh - 294px);min-height:320px}
 .maptools{display:flex;gap:8px;padding:10px 16px}
-.maptools button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600}
+.maptools button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;font-size:15px;padding:0 6px;white-space:nowrap}
+.mapwrap{position:relative}
+#pin{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px solid var(--red);border-radius:50%;background:rgb(215 57 43/.18);z-index:1100;pointer-events:none}
+#pin::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--red)}
+#pinBar{position:absolute;left:8px;right:8px;bottom:28px;z-index:1100;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;box-shadow:0 2px 10px rgb(0 0 0/.3)}
+#pinBar .row{margin-top:8px}
+.poplinks{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.meta.local{color:var(--ink);font-weight:600}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border:0;border-radius:50%;background:var(--red);color:#fff;font-size:34px;line-height:1;z-index:100;display:grid;place-items:center;box-shadow:0 4px 14px rgb(0 0 0/.35)}
+.fab.open{background:var(--ink);color:var(--bg)}
+.fabmenu{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:100;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.fabmenu button{min-height:48px;padding:0 20px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 4px 14px rgb(0 0 0/.35)}
 .maptools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .livetag{display:block;width:100%;border:0;background:#2b6cd7;color:#fff;padding:8px 16px;min-height:40px;font-size:14px;font-weight:600}
 .findrow{display:flex;gap:8px}

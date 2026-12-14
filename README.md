@@ -8,16 +8,24 @@ Everything you save stays on your phone (IndexedDB). No accounts, no server, no 
 - Android: open the link in Chrome, tap the menu, then "Install app" / "Add to Home screen".
 
 ## Features
-- Your own categories (add, rename, delete), shown as dropdown lists
+- Your own categories ("lists": add, rename, delete), shown as dropdown lists
+- A round "+" button on the List tab, always in reach while you scroll: Add place or Add list
 - Eaten / not eaten toggle, food photo, rating, price, city, country, notes
 - Find places (OpenStreetMap search, optionally near you)
 - Sort by nearest (GPS, only when you tap)
-- Map of your spots, with "Locate me" (centre on you) and "Follow me" (live position, only while the app is open)
-- Open in Google Maps, Apple Maps, plus Naver/Kakao in Korea and Amap in China
+- Map of your spots, with "Locate me" (centre on you), "Follow me" (live position, only while the app is open)
+  and "Drop pin" (move the map until the ring is on the place, then save a spot there)
+- "Fill address from location" in the Add spot form, and "Use photo location" when a chosen photo has a GPS tag
+  (the saved photo never keeps its location tag, so backups and shares do not leak it)
+- Open in Google Maps, Apple Maps, plus Naver/Kakao in Korea and Amap in China (also in the map pin pop-ups)
+- Korean help: each spot can keep its name in the local language; Korean names show in English letters plus a hint for
+  common food words (for example 냉면: Naengmyeon, cold noodles). This is approximate and works offline. It is not a
+  real translation. For menus and signs use your phone's Live Text or Google Lens.
 - Backup to a file and restore
 
 ## External services used
-- nominatim.openstreetmap.org: only when you press Search (your search words, and your rough location if you tick "near me")
+- nominatim.openstreetmap.org: only when you press Search (your search words, and your rough location if you tick "near me"),
+  or press "Fill address from location" (that spot's coordinates). At most one request a second.
 - tile.openstreetmap.org: map images, only on the Map tab
 Your saved list is never sent anywhere.
 

@@ -54,8 +54,16 @@
 </section>
 
 <section id="v-map" hidden>
-  <div class="maptools wrap"><button id="locBtn">Locate me</button><button id="followBtn" aria-pressed="false">Follow me</button></div>
-  <div id="map"></div><p class="hint wrap">Red: to try. Green: eaten. Blue: you. Map data © OpenStreetMap contributors.</p>
+  <div class="maptools wrap"><button id="locBtn">Locate me</button><button id="followBtn" aria-pressed="false">Follow me</button><button id="pinBtn" aria-pressed="false">Drop pin</button></div>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div id="pin" hidden aria-hidden="true"></div>
+    <div id="pinBar" hidden>
+      <span>Move the map until the ring is on the place.</span>
+      <div class="row"><button type="button" id="pinCancel">Cancel</button><button type="button" id="pinSave" class="pri">Save a spot here</button></div>
+    </div>
+  </div>
+  <p class="hint wrap">Red: to try. Green: eaten. Blue: you. Map data © OpenStreetMap contributors.</p>
 </section>
 
 <section id="v-find" hidden><div class="wrap pad">
@@ -72,6 +80,9 @@
   <div class="hint">Full links fill in the name and location. Short links are kept as a button.</div>
   <label for="fName">Name</label>
   <input type="text" id="fName" required>
+  <label for="fLocal">Name in the local language (optional)</label>
+  <input type="text" id="fLocal" placeholder="e.g. the Korean name from Naver or a sign">
+  <div class="hint" id="romHint" hidden></div>
   <label for="fC">Category</label>
   <select id="fC"></select>
   <input type="text" id="fNewC" placeholder="New category name" hidden>
@@ -91,11 +102,13 @@
     <div><label for="fLng">Longitude</label><input type="text" id="fLng" inputmode="decimal"></div>
   </div>
   <button type="button" class="linkbtn" id="hereBtn">Use my current location</button>
+  <button type="button" class="linkbtn" id="addrBtn">Fill address from location</button>
   <label for="fNotes">Notes</label>
   <textarea id="fNotes" placeholder="What to order, hours, price…"></textarea>
   <label class="check"><input type="checkbox" id="fEat"> I've eaten here</label>
   <label for="fPhoto">Photo of the food</label>
   <input type="file" id="fPhoto" accept="image/*">
+  <button type="button" class="linkbtn" id="photoLocBtn" hidden>Use photo location</button>
   <img id="prev" alt="Photo preview" hidden>
   <button type="button" class="linkbtn" id="rmPhoto" hidden>Remove photo</button>
   <div class="row"><button type="button" id="cancel">Cancel</button><button type="submit" class="pri" id="save">Save</button></div>
@@ -115,6 +128,17 @@
   <p class="hint">Your spots live only on this phone. Save a backup now and then (to Files, iCloud Drive or Google Drive) so you don't lose them if you clear your browser or change phones. Restoring adds to what's here and never deletes.</p>
   <div class="row"><button id="menuDone" class="pri">Done</button></div>
 </div></div>
+
+<div class="sheet" id="listSheet"><form class="panel" id="listForm">
+  <h2>Add list</h2>
+  <p class="hint">A list is a group for your spots, like "Seoul trip" or "Date night".</p>
+  <label for="listName">List name</label>
+  <input type="text" id="listName" required maxlength="200" autocomplete="off">
+  <div class="row"><button type="button" id="listCancel">Cancel</button><button type="submit" class="pri">Add list</button></div>
+</form></div>
+
+<div class="fabmenu" id="fabMenu" hidden><button id="fabPlace">Add place</button><button id="fabList">Add list</button></div>
+<button class="fab" id="fab" aria-label="Add" aria-haspopup="true" aria-expanded="false">+</button>
 
 <div class="big" id="big" hidden><img id="bigImg" alt="Food photo"></div>
 <div id="toast" role="status" hidden></div>
