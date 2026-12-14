@@ -18,10 +18,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="wrap hrow">
-  <div><h1>Food spots</h1>
-  <div class="stats"><div><b id="sTotal">0</b><span>saved</span></div><div><b id="sTry">0</b><span>to try</span></div><div><b id="sDone">0</b><span>eaten</span></div></div></div>
-  <div class="hbtns"><button class="add" id="addBtn">+ Add spot</button><button class="ghost" id="menuBtn" aria-label="Menu">☰</button></div>
+<header><div class="wrap">
+  <div class="hrow">
+    <h1>Food spots</h1>
+    <div class="hbtns"><button class="add" id="addBtn">+ Add spot</button><button class="ghost" id="menuBtn" aria-label="Menu">☰</button></div>
+  </div>
+  <div class="stats" role="group" aria-label="Totals">
+    <div class="stat"><b id="sTotal">0</b><span>Saved</span></div>
+    <div class="stat try"><b id="sTry">0</b><span>To try</span></div>
+    <div class="stat done"><b id="sDone">0</b><span>Eaten</span></div>
+  </div>
 </div></header>
 
 <button id="liveTag" class="livetag" hidden>● Following your location · tap to stop</button>

@@ -12,11 +12,14 @@ button{cursor:pointer}
 .pad{padding:12px 16px 40px}
 header{background:var(--red);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 16px}
 header h1{font-size:32px}
-.hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .hbtns{display:flex;gap:8px}
-.stats{display:flex;gap:18px;margin-top:8px}
-.stats b{font-size:26px;display:block;line-height:1}
-.stats span{font-size:14px;opacity:.9}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--card);color:var(--ink);border-radius:14px;padding:10px 6px 8px;text-align:center;box-shadow:0 2px 0 rgb(0 0 0/.14)}
+.stat b{display:block;font-size:30px;font-weight:800;line-height:1.05}
+.stat span{display:block;margin-top:3px;font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+.stat.try b{color:var(--red)}
+.stat.done b{color:var(--ok)}
 .add{background:var(--gold);color:#221a15;border:0;border-radius:999px;padding:10px 18px;font-weight:700;min-height:44px}
 .ghost{background:transparent;border:2px solid #fff;color:#fff;border-radius:999px;min-width:44px;min-height:44px;font-size:20px}
 .tabs{display:flex;gap:4px;padding:8px 16px 0}
