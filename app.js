@@ -6,6 +6,8 @@ const UNC = 'Uncategorised';
 const DEF_CATS = ['Want to try', 'Hawker / street food', 'Cafés', 'Restaurants', 'Desserts'];
 let spots = [], cats = [...DEF_CATS], status = 'all', editing = null, photoBlob = null, photoRemoved = false;
 let openCat = null, here = null, sortNear = false, map = null, layer = null, prevUrl = '', pendingBackup = null;
+// my-location state: blue dot, live watch, whether the map should keep centring on me
+let you = null, youAcc = null, watchId = null, following = false, autoCenter = false, firstFix = false, holdView = false, lastListPos = null;
 const urls = new Map();
 
 const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2800); };
@@ -122,12 +124,13 @@ function parseLink(u) {
   } catch (e) {}
   return r;
 }
+const geoMsg = e => e && e.code === 1 ? 'Location permission is off. Turn it on in your phone settings for this app.' : 'Could not get your location';
 function locate() {
   return new Promise((res, rej) => {
     if (!navigator.geolocation) return rej(new Error('Location not supported'));
     navigator.geolocation.getCurrentPosition(
-      p => { here = { lat: p.coords.latitude, lng: p.coords.longitude }; res(here); },
-      e => rej(new Error(e.code === 1 ? 'Location permission is off. Turn it on in your phone settings for this app.' : 'Could not get your location')),
+      p => { here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; res(here); },
+      e => rej(new Error(geoMsg(e))),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   });
 }
@@ -182,7 +185,7 @@ function render() {
     }).join('');
   }
   $('list').innerHTML = html || '<p class="empty">No spots yet. Tap “+ Add spot” or use “Find places”.</p>';
-  if (map && !$('v-map').hidden) drawMap();
+  if (map && !$('v-map').hidden && !holdView) drawMap(); // holdView = live location update: only the list changes, map and open popups stay put
 }
 
 /* ---------- map view ---------- */
@@ -192,6 +195,7 @@ function drawMap() {
     map = L.map('map');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
     layer = L.layerGroup().addTo(map);
+    map.on('dragstart', () => { autoCenter = false; }); // you moved the map by hand: stop re-centring (tracking carries on)
   }
   layer.clearLayers();
   const pts = spots.filter(hasLL);
@@ -203,11 +207,71 @@ function drawMap() {
     const a = document.createElement('a'); a.href = links(s)[1][1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Directions'; div.append(a);
     m.bindPopup(div);
   });
-  if (here) L.circleMarker([here.lat, here.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#2b6cd7', fillOpacity: 1 }).addTo(layer);
   const all = pts.map(s => [s.lat, s.lng]).concat(here ? [[here.lat, here.lng]] : []);
-  if (all.length) map.fitBounds(all, { padding: [30, 30], maxZoom: 15 }); else map.setView([1.3521, 103.8198], 11);
+  if (following && here) map.setView([here.lat, here.lng], Math.max(map.getZoom() || 0, 16));
+  else if (all.length) map.fitBounds(all, { padding: [30, 30], maxZoom: 15 });
+  else map.setView([1.3521, 103.8198], 11);
+  drawYou();
   setTimeout(() => map.invalidateSize(), 50);
 }
+
+/* ---------- my location: "Locate me" (one fix) and "Follow me" (live) ---------- */
+// Only runs after you tap. Nothing is saved or sent anywhere; the position lives in memory until you close the app.
+const nearLabel = () => { $('nearBtn').textContent = !sortNear ? 'Sort by nearest' : following ? 'Nearest first · live ✓' : 'Nearest first ✓'; };
+function drawYou() {
+  if (!map || !here) return;
+  const ll = [here.lat, here.lng];
+  if (!you) {
+    youAcc = L.circle(ll, { radius: 1, weight: 1, color: '#2b6cd7', fillColor: '#2b6cd7', fillOpacity: 0.12, interactive: false }).addTo(map);
+    you = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: '#2b6cd7', fillOpacity: 1, interactive: false }).addTo(map);
+  } else { you.setLatLng(ll); youAcc.setLatLng(ll); }
+  youAcc.setRadius(Math.min(here.acc || 0, 1500) || 1); // pale circle = how accurate the phone says the fix is
+  you.bringToFront();
+}
+function redrawKeepingView() { holdView = true; try { render(); } finally { holdView = false; } }
+function gotFix(p) {
+  here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+  drawYou();
+  if (map && !$('v-map').hidden && autoCenter) {
+    const ll = [here.lat, here.lng];
+    if (firstFix) { map.setView(ll, Math.max(map.getZoom() || 0, 16)); firstFix = false; } else map.panTo(ll);
+  }
+  // refresh distances (and the nearest-first order) once you have moved about 10 m
+  if (!lastListPos || km(lastListPos, here) > 0.01) { lastListPos = { lat: here.lat, lng: here.lng }; redrawKeepingView(); }
+}
+function watch() {
+  if (watchId != null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(gotFix, e => { if (e && e.code === 1) { stopFollow(); toast(geoMsg(e)); } },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+function unwatch() { if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; }
+function startFollow() {
+  if (!navigator.geolocation) { toast('Location not supported'); return; }
+  following = true; autoCenter = true; firstFix = true; lastListPos = null;
+  $('followBtn').setAttribute('aria-pressed', 'true'); $('followBtn').textContent = 'Following ✓';
+  $('liveTag').hidden = false; nearLabel(); watch();
+  toast('Following your location. Tap again to stop.');
+}
+function stopFollow() {
+  unwatch(); following = false; autoCenter = false; firstFix = false; lastListPos = null;
+  $('followBtn').setAttribute('aria-pressed', 'false'); $('followBtn').textContent = 'Follow me';
+  $('liveTag').hidden = true; nearLabel();
+}
+$('followBtn').onclick = () => following ? stopFollow() : startFollow();
+$('liveTag').onclick = () => { stopFollow(); toast('Stopped following'); };
+// Save battery: pause the live GPS while the app is in the background, pick it up again when you come back.
+document.addEventListener('visibilitychange', () => { if (!following) return; if (document.hidden) unwatch(); else watch(); });
+$('locBtn').onclick = async () => {
+  if (!map) return;
+  const b = $('locBtn'); b.disabled = true; b.textContent = 'Finding you…';
+  try {
+    await locate(); drawYou();
+    autoCenter = following; firstFix = false;
+    map.setView([here.lat, here.lng], Math.max(map.getZoom() || 0, 16));
+    redrawKeepingView();
+  } catch (err) { toast(err.message); }
+  b.disabled = false; b.textContent = 'Locate me';
+};
 
 /* ---------- find places (OpenStreetMap Nominatim) ---------- */
 let lastFind = 0, found = [];
@@ -346,10 +410,10 @@ $('fCat').addEventListener('change', render);
 $('fCountry').addEventListener('change', render);
 document.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { status = b.dataset.s; document.querySelectorAll('.chip[data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 $('nearBtn').onclick = async () => {
-  if (sortNear) { sortNear = false; $('nearBtn').setAttribute('aria-pressed', 'false'); $('nearBtn').textContent = 'Sort by nearest'; render(); return; }
+  if (sortNear) { sortNear = false; $('nearBtn').setAttribute('aria-pressed', 'false'); nearLabel(); render(); return; }
   $('nearBtn').textContent = 'Finding you…';
-  try { await locate(); sortNear = true; $('nearBtn').setAttribute('aria-pressed', 'true'); $('nearBtn').textContent = 'Nearest first ✓'; render(); }
-  catch (err) { $('nearBtn').textContent = 'Sort by nearest'; toast(err.message); }
+  try { await locate(); sortNear = true; $('nearBtn').setAttribute('aria-pressed', 'true'); nearLabel(); render(); }
+  catch (err) { nearLabel(); toast(err.message); }
 };
 
 /* ---------- tabs ---------- */

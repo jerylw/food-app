@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Food spots</title>
 <meta name="theme-color" content="#d7392b">
@@ -23,6 +23,8 @@
   <div class="stats"><div><b id="sTotal">0</b><span>saved</span></div><div><b id="sTry">0</b><span>to try</span></div><div><b id="sDone">0</b><span>eaten</span></div></div></div>
   <div class="hbtns"><button class="add" id="addBtn">+ Add spot</button><button class="ghost" id="menuBtn" aria-label="Menu">☰</button></div>
 </div></header>
+
+<button id="liveTag" class="livetag" hidden>● Following your location · tap to stop</button>
 
 <nav class="tabs wrap" role="tablist">
   <button role="tab" data-v="list" aria-selected="true">List</button>
@@ -45,7 +47,10 @@
   <main class="wrap" id="list"></main>
 </section>
 
-<section id="v-map" hidden><div id="map"></div><p class="hint wrap">Red: to try. Green: eaten. Map data © OpenStreetMap contributors.</p></section>
+<section id="v-map" hidden>
+  <div class="maptools wrap"><button id="locBtn">Locate me</button><button id="followBtn" aria-pressed="false">Follow me</button></div>
+  <div id="map"></div><p class="hint wrap">Red: to try. Green: eaten. Blue: you. Map data © OpenStreetMap contributors.</p>
+</section>
 
 <section id="v-find" hidden><div class="wrap pad">
   <form id="findForm" class="findrow"><input id="findQ" type="search" placeholder="e.g. ramen Shinjuku, or a restaurant name" aria-label="Search places"><button class="pri">Search</button></form>

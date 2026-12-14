@@ -12,7 +12,7 @@ Everything you save stays on your phone (IndexedDB). No accounts, no server, no 
 - Eaten / not eaten toggle, food photo, rating, price, city, country, notes
 - Find places (OpenStreetMap search, optionally near you)
 - Sort by nearest (GPS, only when you tap)
-- Map of your spots
+- Map of your spots, with "Locate me" (centre on you) and "Follow me" (live position, only while the app is open)
 - Open in Google Maps, Apple Maps, plus Naver/Kakao in Korea and Amap in China
 - Backup to a file and restore
 

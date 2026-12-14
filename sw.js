@@ -3,7 +3,7 @@
 //
 // Updating the app: after changing ANY file, bump the CACHE name below (v2 -> v3). The phone then downloads
 // every file fresh in the background and switches over the next time you open the app.
-const CACHE = 'foodspots-v2';
+const CACHE = 'foodspots-v3';
 const FILES = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/LEAFLET-LICENSE'];
 
 self.addEventListener('install', e => {
