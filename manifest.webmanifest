@@ -1,0 +1,14 @@
+{
+  "name": "Food spots",
+  "short_name": "Food spots",
+  "description": "Save food places, tick off what you've eaten, and find spots near you.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf3",
+  "theme_color": "#d7392b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

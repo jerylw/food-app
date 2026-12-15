@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Food spots</title>
+<meta name="theme-color" content="#d7392b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Food spots">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap hrow">
+  <div><h1>Food spots</h1>
+  <div class="stats"><div><b id="sTotal">0</b><span>saved</span></div><div><b id="sTry">0</b><span>to try</span></div><div><b id="sDone">0</b><span>eaten</span></div></div></div>
+  <div class="hbtns"><button class="add" id="addBtn">+ Add spot</button><button class="ghost" id="menuBtn" aria-label="Menu">☰</button></div>
+</div></header>
+
+<nav class="tabs wrap" role="tablist">
+  <button role="tab" data-v="list" aria-selected="true">List</button>
+  <button role="tab" data-v="map" aria-selected="false">Map</button>
+  <button role="tab" data-v="find" aria-selected="false">Find places</button>
+</nav>
+
+<section id="v-list">
+  <div class="bar"><div class="wrap grid2">
+    <input id="q" type="search" placeholder="Search your spots" aria-label="Search your spots">
+    <select id="fCat" aria-label="Category"></select>
+    <select id="fCountry" aria-label="Country"></select>
+    <button class="near" id="nearBtn">Sort by nearest</button>
+    <div class="chips" role="group" aria-label="Status">
+      <button class="chip" data-s="all" aria-pressed="true">All</button>
+      <button class="chip" data-s="try" aria-pressed="false">To try</button>
+      <button class="chip" data-s="done" aria-pressed="false">Eaten</button>
+    </div>
+  </div></div>
+  <main class="wrap" id="list"></main>
+</section>
+
+<section id="v-map" hidden><div id="map"></div><p class="hint wrap">Red: to try. Green: eaten. Map data © OpenStreetMap contributors.</p></section>
+
+<section id="v-find" hidden><div class="wrap pad">
+  <form id="findForm" class="findrow"><input id="findQ" type="search" placeholder="e.g. ramen Shinjuku, or a restaurant name" aria-label="Search places"><button class="pri">Search</button></form>
+  <label class="check small"><input type="checkbox" id="findNear"> Search near my location</label>
+  <div id="findRes"></div>
+  <p class="hint">Search uses OpenStreetMap (free, no account). Small stalls may be missing: then add the spot by hand or paste a Google Maps link. Place data © OpenStreetMap contributors.</p>
+</div></section>
+
+<div class="sheet" id="edit"><form class="panel" id="form">
+  <h2 id="eTitle">Add spot</h2>
+  <label for="fLink">Google Maps link (optional)</label>
+  <input type="url" id="fLink" placeholder="Paste a Share link from Google Maps">
+  <div class="hint">Full links fill in the name and location. Short links are kept as a button.</div>
+  <label for="fName">Name</label>
+  <input type="text" id="fName" required>
+  <label for="fC">Category</label>
+  <select id="fC"></select>
+  <input type="text" id="fNewC" placeholder="New category name" hidden>
+  <div class="grid2">
+    <div><label for="fCity">City</label><input type="text" id="fCity" list="cityList"></div>
+    <div><label for="fCountryIn">Country</label><input type="text" id="fCountryIn" list="countryList"></div>
+  </div>
+  <datalist id="cityList"></datalist><datalist id="countryList"></datalist>
+  <div class="grid2">
+    <div><label for="fRate">Rating</label><select id="fRate"><option value="0">Not rated</option><option value="5">★★★★★ Must go</option><option value="4">★★★★ Great</option><option value="3">★★★ Good</option><option value="2">★★ Okay</option><option value="1">★ Skip</option></select></div>
+    <div><label for="fPrice">Price</label><select id="fPrice"><option value="0">Not set</option><option value="1">$ Cheap</option><option value="2">$$ Mid</option><option value="3">$$$ Pricey</option><option value="4">$$$$ Splurge</option></select></div>
+  </div>
+  <label for="fArea">Address</label>
+  <input type="text" id="fArea">
+  <div class="grid2 small">
+    <div><label for="fLat">Latitude</label><input type="text" id="fLat" inputmode="decimal"></div>
+    <div><label for="fLng">Longitude</label><input type="text" id="fLng" inputmode="decimal"></div>
+  </div>
+  <button type="button" class="linkbtn" id="hereBtn">Use my current location</button>
+  <label for="fNotes">Notes</label>
+  <textarea id="fNotes" placeholder="What to order, hours, price…"></textarea>
+  <label class="check"><input type="checkbox" id="fEat"> I've eaten here</label>
+  <label for="fPhoto">Photo of the food</label>
+  <input type="file" id="fPhoto" accept="image/*">
+  <img id="prev" alt="Photo preview" hidden>
+  <button type="button" class="linkbtn" id="rmPhoto" hidden>Remove photo</button>
+  <div class="row"><button type="button" id="cancel">Cancel</button><button type="submit" class="pri" id="save">Save</button></div>
+  <div class="row"><button type="button" class="del" id="delBtn" hidden>Delete this spot</button></div>
+</form></div>
+
+<div class="sheet" id="menu"><div class="panel">
+  <h2>Settings</h2>
+  <h3>Categories</h3>
+  <div class="catlist" id="catList"></div>
+  <div class="catlist"><div><input type="text" id="catNew" placeholder="New category" aria-label="New category"><button id="catAdd">Add</button></div></div>
+  <p class="hint">Deleting a category moves its spots to "Uncategorised".</p>
+  <h3>Backup</h3>
+  <p class="hint" id="backupInfo"></p>
+  <div class="row"><button id="exportBtn" class="pri">Save backup file</button><button id="importBtn">Restore from backup</button></div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <p class="hint">Your spots live only on this phone. Save a backup now and then (to Files, iCloud Drive or Google Drive) so you don't lose them if you clear your browser or change phones. Restoring adds to what's here and never deletes.</p>
+  <div class="row"><button id="menuDone" class="pri">Done</button></div>
+</div></div>
+
+<div class="big" id="big" hidden><img id="bigImg" alt="Food photo"></div>
+<div id="toast" role="status" hidden></div>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

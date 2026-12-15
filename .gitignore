@@ -1,0 +1,14 @@
+# Your data must never be committed. Backups contain every spot and photo.
+food-spots-backup-*
+*.json
+
+# Local working files that should not be published
+food-spots-app.zip
+*.zip
+claude-code-prompt.md
+.claude/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
