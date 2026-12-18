@@ -12,10 +12,10 @@
 <meta name="apple-mobile-web-app-title" content="Food spots">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header><div class="wrap">
@@ -23,23 +23,43 @@
     <h1>Food spots</h1>
     <div class="hbtns"><button class="add" id="addBtn">+ Add spot</button><button class="ghost" id="menuBtn" aria-label="Menu">☰</button></div>
   </div>
-  <div class="stats" role="group" aria-label="Totals">
-    <div class="stat"><b id="sTotal">0</b><span>Saved</span></div>
-    <div class="stat try"><b id="sTry">0</b><span>To try</span></div>
-    <div class="stat done"><b id="sDone">0</b><span>Eaten</span></div>
-  </div>
 </div></header>
 
-<button id="liveTag" class="livetag" hidden>● Following your location · tap to stop</button>
-
 <nav class="tabs wrap" role="tablist">
-  <button role="tab" data-v="list" aria-selected="true">List</button>
-  <button role="tab" data-v="map" aria-selected="false">Map</button>
+  <button role="tab" data-v="map" aria-selected="true">Map</button>
   <button role="tab" data-v="find" aria-selected="false">Find places</button>
 </nav>
 
-<section id="v-list">
-  <div class="bar"><div class="wrap grid2">
+<section id="v-map">
+  <div class="maptools wrap"><button id="locBtn">Locate me</button><button id="pinMineBtn">Pin my location</button><button id="pinBtn" aria-pressed="false">Drop pin</button></div>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div id="pin" hidden aria-hidden="true"></div>
+    <div id="pinBar" hidden>
+      <span id="pinMsg">Move the map until the ring is on the place.</span>
+      <div class="row"><button type="button" id="pinCancel">Cancel</button><button type="button" id="pinSave" class="pri">Use this spot</button></div>
+    </div>
+  </div>
+  <p class="hint wrap">Press and hold the map to add a spot there. Red: to try. Green: eaten. Blue: you.</p>
+</section>
+
+<section id="v-find" hidden><div class="wrap pad">
+  <form id="findForm" class="findrow"><input id="findQ" type="search" placeholder="e.g. ramen Shinjuku, or a restaurant name" aria-label="Search places"><button class="pri">Search</button></form>
+  <label class="check small"><input type="checkbox" id="findNear"> Search near my location</label>
+  <div id="findRes"></div>
+  <p class="hint">Search uses OpenStreetMap (free, no account). Small stalls may be missing: then add the spot by hand or paste a Google Maps link. Place data © OpenStreetMap contributors.</p>
+</div></section>
+
+<nav class="dock" aria-label="Your lists"><div class="wrap dockrow">
+  <button class="stat" data-open="all"><b id="sTotal">0</b><span>Saved</span></button>
+  <button class="stat try" data-open="try"><b id="sTry">0</b><span>To try</span></button>
+  <button class="stat done" data-open="done"><b id="sDone">0</b><span>Eaten</span></button>
+  <button class="listsbtn" id="listsBtn">Lists ▴</button>
+</div></nav>
+
+<div class="sheet" id="lists"><div class="panel tall" role="dialog" aria-label="Your lists">
+  <div class="lhead"><h2>Your lists</h2><button id="listsClose">Close</button></div>
+  <div class="bar"><div class="grid2">
     <input id="q" type="search" placeholder="Search your spots" aria-label="Search your spots">
     <select id="fCat" aria-label="Category"></select>
     <select id="fCountry" aria-label="Country"></select>
@@ -50,28 +70,10 @@
       <button class="chip" data-s="done" aria-pressed="false">Eaten</button>
     </div>
   </div></div>
-  <main class="wrap" id="list"></main>
-</section>
-
-<section id="v-map" hidden>
-  <div class="maptools wrap"><button id="locBtn">Locate me</button><button id="followBtn" aria-pressed="false">Follow me</button><button id="pinBtn" aria-pressed="false">Drop pin</button></div>
-  <div class="mapwrap">
-    <div id="map"></div>
-    <div id="pin" hidden aria-hidden="true"></div>
-    <div id="pinBar" hidden>
-      <span>Move the map until the ring is on the place.</span>
-      <div class="row"><button type="button" id="pinCancel">Cancel</button><button type="button" id="pinSave" class="pri">Save a spot here</button></div>
-    </div>
-  </div>
-  <p class="hint wrap">Red: to try. Green: eaten. Blue: you. Map data © OpenStreetMap contributors.</p>
-</section>
-
-<section id="v-find" hidden><div class="wrap pad">
-  <form id="findForm" class="findrow"><input id="findQ" type="search" placeholder="e.g. ramen Shinjuku, or a restaurant name" aria-label="Search places"><button class="pri">Search</button></form>
-  <label class="check small"><input type="checkbox" id="findNear"> Search near my location</label>
-  <div id="findRes"></div>
-  <p class="hint">Search uses OpenStreetMap (free, no account). Small stalls may be missing: then add the spot by hand or paste a Google Maps link. Place data © OpenStreetMap contributors.</p>
-</div></section>
+  <main id="list"></main>
+  <div class="fabmenu" id="fabMenu" hidden><button id="fabPlace">Add place</button><button id="fabList">Add list</button></div>
+  <button class="fab" id="fab" aria-label="Add" aria-haspopup="true" aria-expanded="false">+</button>
+</div></div>
 
 <div class="sheet" id="edit"><form class="panel" id="form">
   <h2 id="eTitle">Add spot</h2>
@@ -85,7 +87,7 @@
   <div class="hint" id="romHint" hidden></div>
   <label for="fC">Category</label>
   <select id="fC"></select>
-  <input type="text" id="fNewC" placeholder="New category name" hidden>
+  <input type="text" id="fNewC" placeholder="New category name" aria-label="New category name" hidden>
   <div class="grid2">
     <div><label for="fCity">City</label><input type="text" id="fCity" list="cityList"></div>
     <div><label for="fCountryIn">Country</label><input type="text" id="fCountryIn" list="countryList"></div>
@@ -124,25 +126,23 @@
   <h3>Backup</h3>
   <p class="hint" id="backupInfo"></p>
   <div class="row"><button id="exportBtn" class="pri">Save backup file</button><button id="importBtn">Restore from backup</button></div>
-  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <input type="file" id="importFile" accept="application/json,.json" aria-label="Backup file to restore" hidden>
   <p class="hint">Your spots live only on this phone. Save a backup now and then (to Files, iCloud Drive or Google Drive) so you don't lose them if you clear your browser or change phones. Restoring adds to what's here and never deletes.</p>
   <div class="row"><button id="menuDone" class="pri">Done</button></div>
 </div></div>
 
-<div class="sheet" id="listSheet"><form class="panel" id="listForm">
+<div class="sheet" id="newList"><form class="panel" id="newListForm">
   <h2>Add list</h2>
   <p class="hint">A list is a group for your spots, like "Seoul trip" or "Date night".</p>
-  <label for="listName">List name</label>
-  <input type="text" id="listName" required maxlength="200" autocomplete="off">
-  <div class="row"><button type="button" id="listCancel">Cancel</button><button type="submit" class="pri">Add list</button></div>
+  <label for="newListName">List name</label>
+  <input type="text" id="newListName" required maxlength="200" autocomplete="off">
+  <div class="row"><button type="button" id="newListCancel">Cancel</button><button type="submit" class="pri">Add list</button></div>
 </form></div>
-
-<div class="fabmenu" id="fabMenu" hidden><button id="fabPlace">Add place</button><button id="fabList">Add list</button></div>
-<button class="fab" id="fab" aria-label="Add" aria-haspopup="true" aria-expanded="false">+</button>
 
 <div class="big" id="big" hidden><img id="bigImg" alt="Food photo"></div>
 <div id="toast" role="status" hidden></div>
 <script src="vendor/leaflet.js"></script>
-<script src="app.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

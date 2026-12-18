@@ -1,0 +1,23 @@
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;max-width:860px;margin:0 auto;padding:16px;color:#222;background:#fff}
+h1{margin:0 0 4px;font-size:26px}
+.lead{color:#555;margin:4px 0 12px}
+.banner{padding:14px 16px;border-radius:12px;font-size:20px;font-weight:700;color:#fff}
+.banner.run{background:#6b6b6b}
+.banner.pass{background:#1f8a4c}
+.banner.fail{background:#c62d1f}
+button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #bbb;background:#f4f4f4;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+details{border:1px solid #ddd;border-radius:10px;margin:8px 0;overflow:hidden}
+summary{padding:10px 14px;cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center}
+summary .n{margin-left:auto;font-weight:400;color:#666}
+summary.bad{background:#fdeceb}
+summary.good .tick{color:#1f8a4c}
+summary.bad .tick{color:#c62d1f}
+ul{list-style:none;margin:0;padding:0 14px 10px}
+li{padding:3px 0;border-top:1px solid #f0f0f0}
+li.ok::before{content:"✓ ";color:#1f8a4c;font-weight:700}
+li.no::before{content:"✗ ";color:#c62d1f;font-weight:700}
+li.no{color:#8a1a10}
+li .why{display:block;margin-left:18px;font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:pre-wrap;word-break:break-word}
+#frames{position:absolute;left:-9999px;top:0;width:420px}
+.appframe{width:400px;height:720px;border:0}

@@ -6,6 +6,7 @@ food-spots-backup-*
 food-spots-app.zip
 *.zip
 claude-code-prompt.md
+_originals/
 .claude/
 
 # OS / editor noise
