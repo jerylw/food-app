@@ -1,11 +1,12 @@
 'use strict';
-/* Food spots: the screen. All the "thinking" (cleaning data, links, distances, backups) is in logic.js so it can be checked on its own. */
+/* YUMMIZZ: the screen. All the "thinking" (cleaning data, links, distances, backups) is in logic.js so it can be checked on its own. */
 (() => {
 const { UNC, DEF_CATS, esc, txt, hasLL, safeLink, clean, allCats, catExists, hintFor, km, fmtKm, links, parseLink, gpsFromBytes, matches, compare, planRestore } = FoodLogic;
 const $ = id => document.getElementById(id);
 
 // The independent checker opens this page with ?testdb=abc123 so it works in a throw-away database and never touches your real spots.
 const TEST = (/^[a-z0-9]{4,24}$/.exec(new URLSearchParams(location.search).get('testdb') || '') || [])[0];
+// "foodspots" is the storage name from before the app was called YUMMIZZ. It must NOT change: it is where your saved spots live.
 const DB_NAME = TEST ? 'foodspots-test-' + TEST : 'foodspots';
 const LS_BACKUP = TEST ? 'foodspots.test.lastBackup.' + TEST : 'foodspots.lastBackup';
 
@@ -99,11 +100,11 @@ function render() {
       <div><h3>${esc(s.name)}</h3>
       ${s.local && s.local !== s.name ? `<div class="meta local">${esc(s.local)}</div>` : ''}${hint ? `<div class="meta">${esc(hint)}</div>` : ''}
       ${d < Infinity ? `<div class="meta dist">${fmtKm(d)} away</div>` : ''}
-      ${meta ? `<div class="meta">${esc(meta)}</div>` : ''}${s.area ? `<div class="meta">${esc(s.area)}</div>` : ''}${s.notes ? `<div class="meta">${esc(s.notes)}</div>` : ''}
+      ${meta ? `<div class="meta">${esc(meta)}</div>` : ''}${s.area ? `<div class="meta">${esc(s.area)}</div>` : ''}${s.notes ? `<div class="meta">${esc(s.notes)}</div>` : ''}</div>
       <div class="acts"><button class="eat" data-eat="${esc(s.id)}" aria-pressed="${!!s.eaten}">${s.eaten ? '✓ Eaten' : 'Not eaten yet'}</button>
-      ${hasLL(s) ? `<button data-show="${esc(s.id)}">On map</button>` : ''}
-      ${links(s).map(([t, h]) => `<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`).join('')}
-      <button data-share="${esc(s.id)}">Share</button><button data-edit="${esc(s.id)}">Edit</button></div></div></div>`;
+      <button class="sub" data-menu="dir" aria-expanded="false">Directions</button><button class="sub" data-menu="set" aria-expanded="false">Settings</button></div>
+      <div class="submenu" data-panel="dir" hidden>${hasLL(s) ? `<button data-show="${esc(s.id)}">See on my map</button>` : ''}${links(s).map(([t, h]) => `<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(t === 'Directions' ? 'Google directions' : t)}</a>`).join('')}</div>
+      <div class="submenu" data-panel="set" hidden><button data-share="${esc(s.id)}">Share</button><button data-edit="${esc(s.id)}">Edit</button></div></div>`;
   };
   // One broken record must never blank the whole list.
   const safe = s => { try { return card(s); } catch (e) { return ''; } };
@@ -451,9 +452,18 @@ $('delBtn').onclick = async () => {
   b.dataset.sure = ''; b.textContent = 'Delete this spot'; closeEdit(); render();
 };
 
+// Each saved spot shows three buttons: the eaten tick, Directions and Settings. The last two open a small panel under the buttons
+// (one at a time per spot); tapping the same button again closes it.
+function setMenu(card, which) {
+  card.querySelectorAll('[data-menu]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.menu === which)));
+  card.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== which);
+}
 $('list').addEventListener('click', async e => {
+  const mb = e.target.closest('[data-menu]');
+  if (mb) { const card = mb.closest('.spot'); setMenu(card, mb.getAttribute('aria-expanded') === 'true' ? '' : mb.dataset.menu); return; }
   const t = e.target.closest('[data-eat],[data-edit],[data-big],[data-share],[data-show]'); if (!t) return;
   const s = spots.find(x => x.id === (t.dataset.eat || t.dataset.edit || t.dataset.big || t.dataset.share || t.dataset.show)); if (!s) return;
+  if (t.dataset.edit || t.dataset.share || t.dataset.show) { const card = t.closest('.spot'); if (card) setMenu(card, ''); }
   if (t.dataset.edit) openEdit(s);
   if (t.dataset.show) showOnMap(s.id);
   if (t.dataset.big) { $('bigImg').src = photoUrl(s); $('big').hidden = false; }
@@ -542,7 +552,7 @@ const blobToData = b => new Promise((res, rej) => { const f = new FileReader(); 
 async function buildBackup() {
   const out = { app: 'foodspots', version: 1, exported: new Date().toISOString(), cats, spots: [] };
   for (const s of spots) { const c = { ...s }; if (s.photo instanceof Blob) c.photo = await blobToData(s.photo); out.spots.push(c); }
-  const d = new Date(), name = `food-spots-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const d = new Date(), name = `yummizz-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
   return new File([JSON.stringify(out)], name, { type: 'application/json' });
 }
 function downloadFile(file) {
@@ -557,7 +567,7 @@ $('exportBtn').onclick = async () => {
     const file = pendingBackup || await buildBackup();
     pendingBackup = null; btn.textContent = 'Save backup file';
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Food spots backup' }); }
+      try { await navigator.share({ files: [file], title: 'YUMMIZZ backup' }); }
       catch (err) {
         if (err.name === 'AbortError') return;
         if (err.name === 'NotAllowedError' && !again) { pendingBackup = file; btn.textContent = 'Backup ready: tap to save'; toast('Backup ready. Tap the button again to save it.'); return; }

@@ -1,6 +1,6 @@
 {
-  "name": "Food spots",
-  "short_name": "Food spots",
+  "name": "YUMMIZZ",
+  "short_name": "YUMMIZZ",
   "description": "Save food places, tick off what you've eaten, and find spots near you.",
   "start_url": "./",
   "scope": "./",

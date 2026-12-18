@@ -64,7 +64,7 @@ group('files: everything is present and listed', () => {
     eq(await sha(await bytes('docs/vendor/leaflet.css')), 'a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6', 'leaflet.css was changed');
   });
   test('.gitignore keeps backup files and zips out of the repository', async () => {
-    const g = await text('.gitignore'); has(g, 'food-spots-backup-'); has(g, '*.json'); has(g, '_originals/');
+    const g = await text('.gitignore'); has(g, 'yummizz-backup-'); has(g, 'food-spots-backup-'); has(g, '*.json'); has(g, '_originals/');
   });
 });
 
@@ -136,6 +136,14 @@ group('page structure', () => {
     const d = await html();
     for (const b of d.querySelectorAll('button')) ok(b.textContent.trim() || b.getAttribute('aria-label'), 'empty button #' + b.id);
     for (const i of d.querySelectorAll('img')) ok(i.hasAttribute('alt'), 'image without alt: #' + i.id);
+  });
+  test('the app is called YUMMIZZ everywhere you can see it (tab title, heading, home-screen name), and the old name is gone', async () => {
+    const d = await html(), m = JSON.parse(await text('docs/manifest.webmanifest'));
+    eq(d.title, 'YUMMIZZ'); eq(d.querySelector('h1').textContent, 'YUMMIZZ'); eq(d.querySelector('meta[name="apple-mobile-web-app-title"]').content, 'YUMMIZZ'); eq(m.name, 'YUMMIZZ'); eq(m.short_name, 'YUMMIZZ');
+    for (const f of ['docs/index.html', 'docs/manifest.webmanifest', 'docs/js/app.js', 'docs/js/logic.js']) lacks((await text(f)).toLowerCase(), 'food spots', f + ' still shows the old name');
+  });
+  test('the storage name from before the rename is still used, so nobody\'s saved spots disappear', async () => {
+    has(await text('docs/js/app.js'), "'foodspots'"); has(await text('docs/js/logic.js'), "data.app !== 'foodspots'");
   });
   test('the page declares its language and a phone-sized viewport', async () => {
     const d = await html(); ok(d.documentElement.lang); has(d.querySelector('meta[name=viewport]').content, 'width=device-width');

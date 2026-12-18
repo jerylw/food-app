@@ -29,7 +29,7 @@ async function runAll() {
   const bad = res.failed > 0;
   $('banner').className = 'banner ' + (bad ? 'fail' : 'pass');
   $('banner').textContent = bad ? res.failed + ' of ' + res.total + ' checks FAILED (open the red groups below)' : 'All ' + res.total + ' checks passed';
-  document.title = (bad ? '✗ ' + res.failed + ' failed' : '✓ all ' + res.total + ' passed') + ' · Food spots checker';
+  document.title = (bad ? '✗ ' + res.failed + ' failed' : '✓ all ' + res.total + ' passed') + ' · YUMMIZZ checker';
   window.__checkResults = Object.assign({ done: true }, res);
   $('again').disabled = false; running = false;
 }

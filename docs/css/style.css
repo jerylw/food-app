@@ -13,7 +13,7 @@ button{cursor:pointer}
 .wrap{max-width:760px;margin:0 auto;width:100%}
 .pad{padding:12px 16px 40px}
 header{flex:none;background:var(--red);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
-header h1{font-size:28px}
+header h1{font-size:28px;letter-spacing:.05em}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .hbtns{display:flex;gap:8px}
 .add{background:var(--gold);color:#221a15;border:0;border-radius:999px;padding:10px 18px;font-weight:700;min-height:44px}
@@ -78,9 +78,15 @@ summary small{font-weight:400;font-size:14px;color:var(--mute);margin-left:auto}
 .meta{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 .meta.local{color:var(--ink);font-weight:600}
 .dist{color:var(--red);font-weight:600}
-.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.acts a,.acts button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 10px;min-height:40px;text-decoration:none;color:var(--ink);font-size:14px;display:inline-flex;align-items:center}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.spot>.acts,.spot>.submenu{grid-column:1/-1;margin:0}  /* the buttons run under the photo too, so all three fit on one row */
+.acts .eat,.acts .sub{flex:1 1 0;justify-content:center;padding:6px 6px}
+.acts a,.acts button,.submenu a,.submenu button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 10px;min-height:40px;text-decoration:none;color:var(--ink);font-size:14px;display:inline-flex;align-items:center}
 .acts .eat[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.acts .sub::after{content:"▾";margin-left:6px;color:var(--mute)}
+.acts .sub[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.acts .sub[aria-expanded=true]::after{content:"▴";color:inherit}
+.submenu{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
 .hint{font-size:13px;color:var(--mute);margin:6px 0}
 .fab{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border:0;border-radius:50%;background:var(--red);color:#fff;font-size:34px;line-height:1;z-index:5;display:grid;place-items:center;box-shadow:0 4px 14px rgb(0 0 0/.35)}

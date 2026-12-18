@@ -1,4 +1,4 @@
-# Food spots (installable phone app)
+# YUMMIZZ (installable phone app)
 
 A private web app for saving food places. Works on iPhone and Android.
 Everything you save stays on your phone (IndexedDB). No accounts, no server, no tracking.
@@ -33,10 +33,11 @@ food app/
 - "Locate me" shows your blue dot once. There is no live tracking.
 - Spots: name, category, city, country, address, position, 1-5 stars, price, notes, optional Google Maps link, eaten
   tick, photo (shrunk to 1400 px, saved without its location tag).
+- Each saved spot shows three buttons: the **eaten tick**, **Directions** (opens the individual maps: your own map,
+  Google, Google directions, Apple, plus Naver/Kakao in Korea and Amap in China) and **Settings** (Share, Edit).
 - "Fill address from location" and "Use photo location" help fill in the form.
 - Find places (OpenStreetMap search, optionally near you). Small stalls can be missing: add them by pin or by hand.
 - Sort by nearest (GPS, only when you tap).
-- Open any spot in Google Maps, Directions, Apple Maps, plus Naver/Kakao in Korea and Amap in China.
 - Korean help: each spot can keep its name in the local language. Korean names show in English letters plus a hint for
   common food words (냉면: Naengmyeon, cold noodles). This is approximate, works offline, and is not a real translation.
   For menus and signs use your phone's Live Text or Google Lens.
@@ -77,5 +78,9 @@ Your spots are stored by the browser on the device you use, **not in the folder*
 Settings, "Save backup file", and "Restore from backup" on the other one. Restoring only adds and updates, never deletes.
 
 ## Your data and this repository
-Your spots and photos live only on your phone. Backup files (`food-spots-backup-*.json`) are ignored by git on
-purpose: never add them to the repository, because GitHub Pages sites are public.
+Your spots and photos live only on your phone. Backup files (`yummizz-backup-*.json`, and older `food-spots-backup-*.json`
+ones, which still restore fine) are ignored by git on purpose: never add them to the repository, because GitHub Pages
+sites are public.
+
+The app used to be called "Food spots". Inside, the storage is still named `foodspots` on purpose: renaming it would
+hide the spots already saved on a phone.

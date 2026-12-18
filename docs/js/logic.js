@@ -1,5 +1,5 @@
 'use strict';
-/* Food spots: the "thinking" part of the app (no buttons, no screen, no storage).
+/* YUMMIZZ: the "thinking" part of the app (no buttons, no screen, no storage).
    Everything here is a plain function that takes data in and gives data back, so the independent checker in
    /tests can run it directly and prove it behaves. app.js (the screen) only calls these. */
 (function (root) {
@@ -207,7 +207,7 @@ function dataToBlob(d) {
 // Works out what restoring a backup would change, without changing anything. Restoring never deletes, and a spot that is
 // newer on this phone is kept. Doing the same restore twice therefore changes nothing the second time.
 function planRestore(spots, cats, data) {
-  if (!data || typeof data !== 'object' || data.app !== 'foodspots' || !Array.isArray(data.spots)) return { ok: false, error: 'Not a Food spots backup file' };
+  if (!data || typeof data !== 'object' || data.app !== 'foodspots' || !Array.isArray(data.spots)) return { ok: false, error: 'Not a YUMMIZZ backup file' };
   const byId = new Map(spots.map(s => [s.id, s]));
   const pending = new Map(); // id -> position in upserts (a file that lists one id twice still counts it once)
   const plan = { ok: true, upserts: [], added: 0, updated: 0, unchanged: 0, skipped: 0, cats: [...cats] };

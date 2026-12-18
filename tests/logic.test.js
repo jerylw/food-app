@@ -380,7 +380,7 @@ group('restore from backup: adds, updates, never deletes, and is safe to repeat'
     const p = L.planRestore([], [], backup([null, 5, 'x', { id: 'a' }, { name: 'x' }, [], mk('ok', 'Fine', 1)]));
     eq(p.skipped, 6); eq(p.added, 1); eq(p.upserts[0].id, 'ok');
   });
-  test('files that are not Food spots backups are refused, with a message', () => {
+  test('files that are not YUMMIZZ backups are refused, with a message', () => {
     for (const f of [null, undefined, 5, 'x', [], {}, { app: 'other', spots: [] }, { app: 'foodspots' }, { app: 'foodspots', spots: 'x' }, { app: 'foodspots', spots: {} }]) { const p = L.planRestore([], [], f); eq(p.ok, false, Check.show(f)); ok(p.error); }
   });
   test('list names merge ignoring case, never add "Uncategorised", and ignore junk', () => {

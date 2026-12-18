@@ -78,7 +78,7 @@ async function importText(app, text) {
 }
 async function exportText(app) {
   let file = null, orig = app.win.URL.createObjectURL.bind(app.win.URL); const click = app.win.HTMLAnchorElement.prototype.click;
-  app.win.URL.createObjectURL = f => { if (f && /^food-spots-backup-/.test(f.name || '')) { file = f; return 'blob:test'; } return orig(f); };
+  app.win.URL.createObjectURL = f => { if (f && /^yummizz-backup-/.test(f.name || '')) { file = f; return 'blob:test'; } return orig(f); };
   app.win.HTMLAnchorElement.prototype.click = function () { if (this.download) return; return click.call(this); };
   app.$('menuBtn').click(); app.$('exportBtn').click(); await until(() => file, 'the backup file to be made');
   app.$('menuDone').click(); return { text: await file.text(), name: file.name };
@@ -141,6 +141,37 @@ group('app: the three boxes and the lists behind the map', () => {
     await until(() => app.$('nearBtn').textContent.includes('Nearest first'), 'sorting');
     same(names(app), ['Near', 'Middle', 'Far', 'Nowhere']); has(app.$('list').textContent, 'away');
     app.$('nearBtn').click(); await sleep(50); ok(app.doc.querySelectorAll('details.cat').length >= 5, 'did not go back to the lists');
+  }));
+});
+
+group('app: each saved spot shows just three buttons', () => {
+  const texts = (el, sel) => [...el.querySelectorAll(sel)].map(x => x.textContent);
+  test('the eaten tick, Directions and Settings are visible; the individual maps, Share and Edit stay tucked away until asked for', () => withApp(async app => {
+    await addSpot(app, { name: 'Haeundae Market', local: '해운대시장', country: 'South Korea', lat: 35.1631, lng: 129.1635 }); app.$('listsBtn').click();
+    const card = app.doc.querySelector('#list .spot'), dir = card.querySelector('[data-panel=dir]'), set = card.querySelector('[data-panel=set]'), bDir = card.querySelector('[data-menu=dir]'), bSet = card.querySelector('[data-menu=set]');
+    same(texts(card, '.acts > button'), ['Not eaten yet', 'Directions', 'Settings']); ok(dir.hidden && set.hidden, 'panels are open before you ask'); eq(bDir.getAttribute('aria-expanded'), 'false');
+    bDir.click(); ok(!dir.hidden && set.hidden); eq(bDir.getAttribute('aria-expanded'), 'true');
+    same(texts(dir, 'a, button'), ['See on my map', 'Google Maps', 'Google directions', 'Apple Maps', 'Naver Map', 'Kakao Map']);
+    bSet.click(); ok(dir.hidden && !set.hidden, 'opening Settings should close Directions'); eq(bDir.getAttribute('aria-expanded'), 'false'); same(texts(set, 'button'), ['Share', 'Edit']);
+    bSet.click(); ok(set.hidden, 'the same button again should close it'); eq(bSet.getAttribute('aria-expanded'), 'false');
+  }));
+  test('a spot with no position has no "See on my map" and no Kakao; Directions never lists a map that cannot work', () => withApp(async app => {
+    await addSpot(app, { name: 'Somewhere' }); app.$('listsBtn').click(); const card = app.doc.querySelector('#list .spot');
+    same(texts(card, '[data-panel=dir] a, [data-panel=dir] button'), ['Google Maps', 'Google directions', 'Apple Maps']);
+  }));
+  test('Edit inside Settings opens the form for that spot and tidies the panel away', () => withApp(async app => {
+    await addSpot(app, { name: 'Edit Me', notes: 'n' }); app.$('listsBtn').click(); const card = app.doc.querySelector('#list .spot');
+    card.querySelector('[data-menu=set]').click(); card.querySelector('[data-edit]').click(); await until(() => app.$('edit').classList.contains('on'), 'the form'); eq(app.$('fName').value, 'Edit Me'); ok(card.querySelector('[data-panel=set]').hidden);
+  }));
+  test('Share inside Settings sends the name, address and map link, and NEVER the private notes', () => withApp(async app => {
+    await addSpot(app, { name: 'Share Me', area: '1 Test Road', notes: 'SECRET-NOTE-123', lat: 1.3, lng: 103.8 }); let copied = null;
+    Object.defineProperty(app.win.navigator, 'clipboard', { configurable: true, value: { writeText: async t => { copied = t; } } });
+    app.$('listsBtn').click(); const card = app.doc.querySelector('#list .spot'); card.querySelector('[data-menu=set]').click(); card.querySelector('[data-share]').click();
+    await until(() => copied && /Copied/.test(toastOf(app)), 'the share text and the "Copied" message'); has(copied, 'Share Me'); has(copied, '1 Test Road'); has(copied, 'https://www.google.com/maps/search/'); lacks(copied, 'SECRET-NOTE-123', 'your private notes were shared'); has(toastOf(app), 'Copied');
+  }));
+  test('the eaten tick still works straight from the card', () => withApp(async app => {
+    await addSpot(app, { name: 'Tick Me' }); app.$('listsBtn').click(); const b = () => app.doc.querySelector('#list [data-eat]');
+    eq(b().textContent, 'Not eaten yet'); b().click(); await sleep(80); eq(b().textContent, '✓ Eaten'); same(counts(app), [1, 0, 1]);
   }));
 });
 
@@ -236,7 +267,7 @@ group('app: backup and restore', () => {
     await addSpot(a, { name: 'Haeundae', local: '해운대시장', country: 'South Korea', lat: 35.1631, lng: 129.1635, rating: 5, eaten: true, cat: 'Seoul trip', notes: 'private note' });
     await addSpot(a, { name: 'Plain' }); a.$('addBtn').click(); setVal(a, 'fName', 'With Photo'); await attach(a, await pngFile(a)); await until(() => !a.$('prev').hidden, 'the photo preview'); a.$('form').requestSubmit(); await until(() => !a.$('edit').classList.contains('on'));
     const one = await exportText(a), f1 = JSON.parse(one.text);
-    eq(f1.app, 'foodspots'); eq(f1.spots.length, 3); ok(/^food-spots-backup-\d{4}-\d{2}-\d{2}\.json$/.test(one.name), one.name);
+    eq(f1.app, 'foodspots'); eq(f1.spots.length, 3); ok(/^yummizz-backup-\d{4}-\d{2}-\d{2}\.json$/.test(one.name), one.name);
     const photo = f1.spots.find(s => s.name === 'With Photo').photo; ok(/^data:image\/jpeg;base64,/.test(photo), 'photo is not an embedded JPEG');
     await withApp(async b => {
       has(await importText(b, one.text), 'Restored: 3 new, 0 updated'); same(counts(b), [3, 2, 1]);

@@ -1,4 +1,5 @@
 # Your data must never be committed. Backups contain every spot and photo.
+yummizz-backup-*
 food-spots-backup-*
 *.json
 
