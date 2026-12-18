@@ -229,6 +229,98 @@ function planRestore(spots, cats, data) {
   return plan;
 }
 
-const api = { UNC, DEF_CATS, esc, txt, whole, stamp, hasLL, safeLink, clean, allCats, catExists, romanize, hintFor, GLOSS, km, fmtKm, region, links, parseLink, gpsFromBytes, matches, compare, dataToBlob, planRestore };
+/* ---------- which pins to show on the map ---------- */
+// Pins only appear for a list you pick, and never more than `limit`: the ones nearest to `center` (the middle of the map).
+// Same inputs always give the same pins (ties are broken by id), so the map does not flicker.
+function pickPins(spots, list, center, limit) {
+  const inList = spots.filter(s => (s.cat || UNC) === list);
+  const pool = inList.filter(hasLL);
+  const keyed = pool.map(s => [center ? km(center, s) : 0, s]);
+  keyed.sort((a, b) => a[0] - b[0] || (a[1].id < b[1].id ? -1 : a[1].id > b[1].id ? 1 : 0));
+  return { shown: keyed.slice(0, Math.max(0, limit)).map(x => x[1]), total: pool.length, unplaced: inList.length - pool.length };
+}
+
+/* ---------- importing Google Maps "saved places" (files from Google Takeout; read on this phone, nothing is uploaded) ---------- */
+// Comma-separated text -> rows of cells. Handles quotes, commas and line breaks inside quotes, and the byte-order mark Excel adds.
+function parseCsv(text) {
+  const s = String(text == null ? '' : text).replace(/^﻿/, ''), rows = [];
+  let row = [], cell = '', inQ = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inQ) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else inQ = false; } else cell += c; }
+    else if (c === '"' && cell === '') inQ = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(cell); cell = ''; rows.push(row); row = []; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim() !== ''));
+}
+// A short, fixed code made from text, so importing the same place twice gives the same id (and so changes nothing the second time).
+function stableId(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 'g' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const normKey = k => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+const flatKeys = o => { const m = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o)) m[normKey(k)] = o[k]; return m; };
+const fileBase = f => txt(String(f && f.name || '').replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, ''), 200);
+function countryName(code) {
+  try { return /^[A-Za-z]{2}$/.test(String(code)) ? new Intl.DisplayNames(['en'], { type: 'region' }).of(String(code).toUpperCase()) || '' : ''; } catch (e) { return ''; }
+}
+function addGoogleSpot(out, cat, o) {
+  const url = String(o.link || '').trim().replace(/^http:\/\//i, 'https://');
+  const s = { id: stableId(cat + '|' + o.name + '|' + o.key), name: o.name, cat, notes: o.notes || '', area: o.area || '', country: o.country || '', link: safeLink(url), updated: 1, added: 1 };
+  if (Number.isFinite(o.lat) && Number.isFinite(o.lng) && Math.abs(o.lat) <= 90 && Math.abs(o.lng) <= 180) { s.lat = o.lat; s.lng = o.lng; } else out.noPosition++;
+  out.backup.spots.push(s); out.found++;
+  if (!out.backup.cats.includes(cat)) out.backup.cats.push(cat);
+}
+function googleCsv(file, out) {
+  const rows = parseCsv(file.text); if (rows.length < 2) return false;
+  const head = rows[0].map(normKey), col = n => head.indexOf(n);
+  const iT = col('title') >= 0 ? col('title') : col('name'), iU = col('url'), iN = col('note'), iC = col('comment');
+  if (iT < 0 && iU < 0) return false;
+  const cat = fileBase(file) || 'Google saved places';
+  for (const r of rows.slice(1)) {
+    const url = iU >= 0 ? String(r[iU] || '').trim() : '', pl = url ? parseLink(url) : {};
+    const name = txt(iT >= 0 ? r[iT] : '', 300) || txt(pl.name, 300);
+    if (!name) { out.skippedRows++; continue; }
+    const notes = [iN >= 0 ? r[iN] : '', iC >= 0 ? r[iC] : ''].map(x => txt(x, 5000)).filter(Boolean).join('\n');
+    addGoogleSpot(out, cat, { name, notes, link: url, lat: pl.lat, lng: pl.lng, key: url || name });
+  }
+  return true;
+}
+function googleJson(file, out) {
+  let d; try { d = JSON.parse(file.text); } catch (e) { return false; }
+  const feats = d && Array.isArray(d.features) ? d.features : null; if (!feats) return false;
+  const base = fileBase(file), cat = /^saved places$/i.test(base) ? 'Starred places' : (base || 'Google saved places');
+  for (const f of feats) {
+    const P = flatKeys(f && f.properties), Lc = flatKeys(P.location), gc = flatKeys(Lc.geocoordinates), g = f && f.geometry && Array.isArray(f.geometry.coordinates) ? f.geometry.coordinates : [];
+    let lat = parseFloat(gc.latitude), lng = parseFloat(gc.longitude);
+    if (!(Number.isFinite(lat) && Number.isFinite(lng)) || (lat === 0 && lng === 0)) { lng = Number(g[0]); lat = Number(g[1]); }
+    if (lat === 0 && lng === 0) { lat = NaN; lng = NaN; } // Google writes 0,0 when it has no position
+    const url = String(P.googlemapsurl || P.url || '').trim();
+    const name = txt(P.title, 300) || txt(Lc.businessname, 300) || txt(parseLink(url).name, 300);
+    if (!name) { out.skippedRows++; continue; }
+    addGoogleSpot(out, cat, { name, notes: txt(P.comment, 5000), link: url, area: txt(Lc.address, 600), country: countryName(Lc.countrycode), lat, lng, key: url || (lat + ',' + lng) });
+  }
+  return true;
+}
+// files: [{ name, text }]. Understands the list files from Google's "Saved" export (.csv) and "Saved Places.json" (starred places).
+// Returns a backup-shaped object, so the normal restore code can merge it (adds only; the same file twice changes nothing).
+function parseGoogleSaved(files) {
+  const out = { backup: { app: 'foodspots', version: 1, cats: [], spots: [] }, found: 0, noPosition: 0, skippedRows: 0, skippedFiles: [] };
+  for (const f of (Array.isArray(files) ? files : []).slice(0, 60)) {
+    const n = String(f && f.name || ''); let ok = false;
+    try { ok = /\.json$/i.test(n) ? googleJson(f, out) : /\.csv$/i.test(n) ? googleCsv(f, out) : false; } catch (e) { ok = false; }
+    if (!ok) out.skippedFiles.push(n || '(unnamed)');
+    if (out.found > 20000) break;
+  }
+  return out;
+}
+
+const api = { pickPins, parseCsv, stableId, parseGoogleSaved, UNC, DEF_CATS, esc, txt, whole, stamp, hasLL, safeLink, clean, allCats, catExists, romanize, hintFor, GLOSS, km, fmtKm, region, links, parseLink, gpsFromBytes, matches, compare, dataToBlob, planRestore };
 if (typeof module === 'object' && module.exports) module.exports = api; else root.FoodLogic = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -328,6 +328,101 @@ group('search and order', () => {
   });
 });
 
+group('pickPins(): which pins the map shows', () => {
+  const at = (id, cat, lat, lng) => good({ id, cat, lat, lng, name: id });
+  const many = []; for (let i = 0; i < 30; i++) many.push(at('p' + String(i).padStart(2, '0'), 'Busan', 35 + i * 0.01, 129));
+  many.push(at('x1', 'Seoul', 37.5, 127), good({ id: 'nopos', cat: 'Busan', lat: undefined, lng: undefined }));
+  test('only the chosen list is shown, never the others', () => {
+    const r = L.pickPins(many, 'Seoul', { lat: 37.5, lng: 127 }, 10); same(r.shown.map(s => s.id), ['x1']); eq(r.total, 1);
+  });
+  test('never more than the limit, and they are the ones nearest the middle', () => {
+    const r = L.pickPins(many, 'Busan', { lat: 35.0, lng: 129 }, 10); eq(r.shown.length, 10); eq(r.total, 30); same(r.shown.map(s => s.id), many.slice(0, 10).map(s => s.id));
+    const r2 = L.pickPins(many, 'Busan', { lat: 35.29, lng: 129 }, 3); same(r2.shown.map(s => s.id).sort(), ['p28', 'p29', 'p27'].sort());
+  });
+  test('spots without a position are counted but never shown', () => {
+    const r = L.pickPins(many, 'Busan', { lat: 35, lng: 129 }, 100); eq(r.unplaced, 1); eq(r.shown.length, 30); ok(r.shown.every(s => s.id !== 'nopos'));
+  });
+  test('no list, a list nobody is in, or a limit of 0 gives no pins', () => {
+    eq(L.pickPins(many, '', { lat: 0, lng: 0 }, 10).shown.length, 0); eq(L.pickPins(many, 'Nope', { lat: 0, lng: 0 }, 10).shown.length, 0); eq(L.pickPins(many, 'Busan', { lat: 0, lng: 0 }, 0).shown.length, 0);
+  });
+  test('the same question always gets the same answer (ties are broken by id), so the map does not flicker', () => {
+    const same4 = [at('d', 'A', 1, 1), at('b', 'A', 1, 1), at('c', 'A', 1, 1), at('a', 'A', 1, 1)];
+    same(L.pickPins(same4, 'A', { lat: 1, lng: 1 }, 2).shown.map(s => s.id), ['a', 'b']); same(L.pickPins(same4.slice().reverse(), 'A', { lat: 1, lng: 1 }, 2).shown.map(s => s.id), ['a', 'b']);
+  });
+  test('spots with no list count as "Uncategorised" and a missing centre does not crash', () => {
+    const r = L.pickPins([good({ id: 'u', cat: '' })], L.UNC, null, 5); eq(r.shown.length, 1);
+  });
+});
+
+group('parseCsv(): reading comma-separated files', () => {
+  test('quotes, commas and line breaks inside quotes, doubled quotes, CRLF, and a leading byte-order mark', () => {
+    same(L.parseCsv('﻿a,b\r\n"x, y","say ""hi"""\r\n"line1\nline2",z\r\n'), [['a', 'b'], ['x, y', 'say "hi"'], ['line1\nline2', 'z']]);
+  });
+  test('blank lines are dropped, a missing final line break is fine, and junk input never throws', () => {
+    same(L.parseCsv('a,b\n\n\nc,d'), [['a', 'b'], ['c', 'd']]); same(L.parseCsv(''), []); same(L.parseCsv(null), []); same(L.parseCsv('"unclosed,cell\nstill'), [['unclosed,cell\nstill']]);
+  });
+});
+
+group('Google saved places import (files from Google Takeout)', () => {
+  const CSV = 'Title,Note,URL,Tags,Comment\n' +
+    // links that contain commas are quoted, exactly as a real CSV writer does
+    'Jungsik Seoul,"great, pricey","https://www.google.com/maps/place/Jungsik+Seoul/@37.5237,127.0386,17z/data=!3d37.5231!4d127.0392",,Booked for May\n' +
+    'No Coordinates Cafe,,https://www.google.com/maps/search/?api=1&query=No+Coordinates+Cafe,,\n' +
+    ',,"https://www.google.com/maps/place/Only+In+The+Link/@1.3521,103.8198,15z",,\n' +
+    ',,,,\n';
+  const JSONF = JSON.stringify({ type: 'FeatureCollection', features: [
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [129.1604, 35.1587] }, properties: { Title: 'Haeundae Beach', 'Google Maps URL': 'http://maps.google.com/?cid=123', Location: { 'Geo Coordinates': { Latitude: '35.1587', Longitude: '129.1604' }, Address: '264 Haeundaehaebyeon-ro', 'Business Name': 'Haeundae Beach', 'Country Code': 'KR' } } },
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { Title: 'Somewhere With No Position', Location: { 'Geo Coordinates': { Latitude: '0', Longitude: '0' } } } },
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [139.7, 35.68] }, properties: { Location: { 'Business Name': 'Only A Business Name' } } },
+    { type: 'Feature', properties: {} }] });
+  const run = () => L.parseGoogleSaved([{ name: 'Want to go.csv', text: CSV }, { name: 'Saved Places.json', text: JSONF }]);
+  test('a CSV list: names, notes + comments, the list name from the file name, and positions read from the link when it has them', () => {
+    const g = L.parseGoogleSaved([{ name: 'Want to go.csv', text: CSV }]), by = n => g.backup.spots.find(s => s.name === n);
+    eq(g.found, 3); eq(g.skippedRows, 0); eq(g.noPosition, 1); same(g.backup.cats, ['Want to go']);
+    eq(by('Jungsik Seoul').cat, 'Want to go'); eq(by('Jungsik Seoul').notes, 'great, pricey\nBooked for May'); eq(by('Jungsik Seoul').lat, 37.5231); eq(by('Jungsik Seoul').lng, 127.0392);
+    eq(by('No Coordinates Cafe').lat, undefined); eq(by('Only In The Link').lat, 1.3521);
+  });
+  test('Saved Places.json (starred places): name, address, country, position (0,0 means "none"), link, and the list is called Starred places', () => {
+    const g = L.parseGoogleSaved([{ name: 'Saved Places.json', text: JSONF }]), by = n => g.backup.spots.find(s => s.name === n);
+    eq(g.found, 3); eq(g.skippedRows, 1); same(g.backup.cats, ['Starred places']);
+    const h = by('Haeundae Beach'); eq(h.lat, 35.1587); eq(h.lng, 129.1604); eq(h.area, '264 Haeundaehaebyeon-ro'); eq(h.country, 'South Korea'); eq(h.link, 'https://maps.google.com/?cid=123');
+    eq(by('Somewhere With No Position').lat, undefined); eq(g.noPosition, 1); eq(by('Only A Business Name').lat, 35.68);
+  });
+  test('the result goes through the normal restore code: every spot is accepted as valid', () => {
+    const g = run(), p = L.planRestore([], ['Want to try'], g.backup);
+    eq(p.ok, true); eq(p.skipped, 0); eq(p.added, 6); ok(p.cats.includes('Want to go') && p.cats.includes('Starred places'));
+    for (const s of p.upserts) { same(L.clean(s), s, s.name + ' changes when cleaned again'); eq(s.eaten, false); }
+  });
+  test('IDEMPOTENT: importing the same files again (and again) adds nothing', () => {
+    const first = L.planRestore([], ['Want to try'], run().backup); let spots = first.upserts, cats = first.cats;
+    for (let i = 0; i < 3; i++) { const p = L.planRestore(spots, cats, run().backup); eq(p.upserts.length, 0, 'round ' + i); eq(p.added, 0); eq(p.unchanged, 6); }
+  });
+  test('ids are stable and different places get different ids (including the same name in two lists)', () => {
+    eq(L.stableId('a|b'), L.stableId('a|b')); ok(L.stableId('a|b') !== L.stableId('a|c'));
+    const g = L.parseGoogleSaved([{ name: 'One.csv', text: 'Title,URL\nSame Name,\n' }, { name: 'Two.csv', text: 'Title,URL\nSame Name,\n' }]);
+    eq(new Set(g.backup.spots.map(s => s.id)).size, 2);
+  });
+  test('an import never overwrites a spot you changed (yours is newer), and your eaten ticks stay', () => {
+    const g = run(), p0 = L.planRestore([], [], g.backup), mine = Object.assign({}, p0.upserts[0], { name: 'My own name', eaten: true, updated: Date.now() });
+    const p = L.planRestore([mine], p0.cats, g.backup); eq(p.updated, 0); ok(!p.upserts.some(s => s.id === mine.id));
+  });
+  test('hostile or odd files: links that are not Google are dropped, page code stays plain text, junk never throws', () => {
+    const g = L.parseGoogleSaved([{ name: 'x.csv', text: 'Title,URL\n"<img src=x onerror=alert(1)>",https://evil.example.com/maps\n' }]);
+    eq(g.found, 1); eq(g.backup.spots[0].link, ''); eq(g.backup.spots[0].name, '<img src=x onerror=alert(1)>');
+    for (const f of [null, undefined, 5, 'x', [null, 5, {}, { name: 'a.csv' }, { name: 'a.json', text: '{' }, { name: 'a.json', text: '{"features":5}' }, { name: 'a.csv', text: 'nothing useful' }, { name: 'readme.txt', text: 'x' }]]) {
+      const r = L.parseGoogleSaved(f); eq(r.found, 0, Check.show(f)); ok(Array.isArray(r.skippedFiles));
+    }
+  });
+  test('unreadable files are reported by name, readable ones in the same pick still import', () => {
+    const g = L.parseGoogleSaved([{ name: 'good.csv', text: 'Title\nA place\n' }, { name: 'bad.json', text: 'nope' }, { name: 'notes.txt', text: 'x' }]);
+    eq(g.found, 1); same(g.skippedFiles, ['bad.json', 'notes.txt']);
+  });
+  test('very long names and notes are cut to the usual limits', () => {
+    const g = L.parseGoogleSaved([{ name: 'long.csv', text: 'Title,Note\n' + 'N'.repeat(500) + ',' + 'x'.repeat(30000) + '\n' }]), p = L.planRestore([], [], g.backup);
+    eq(p.skipped, 0); ok(p.upserts[0].name.length <= 300); ok(p.upserts[0].notes.length <= 20000);
+  });
+});
+
 group('esc(): text is shown as text, never as page code', () => {
   test('the five special characters; null and undefined become empty', () => {
     eq(L.esc('<a href="x" title=\'y\'>&</a>'), '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;'); eq(L.esc(null), ''); eq(L.esc(undefined), ''); eq(L.esc(0), '0'); eq(L.esc(false), 'false');

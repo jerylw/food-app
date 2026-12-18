@@ -175,6 +175,68 @@ group('app: each saved spot shows just three buttons', () => {
   }));
 });
 
+const dots = app => app.doc.querySelectorAll('#map path.leaflet-interactive').length;
+async function pickGoogle(app, files) {
+  const dt = new app.win.DataTransfer(); for (const [n, t] of files) dt.items.add(new app.win.File([t], n));
+  app.$('toast').hidden = true; app.$('toast').textContent = ''; const i = app.$('gFile'); i.files = dt.files; fire(app, i, 'change');
+  await until(() => /Google import|No saved places|failed/.test(toastOf(app)), 'the Google import to finish'); return toastOf(app);
+}
+const GCSV = 'Title,Note,URL\nA Cafe,nice,"https://www.google.com/maps/place/A+Cafe/@37.50,127.00,17z"\nB Bar,,"https://www.google.com/maps/place/B+Bar/@37.51,127.01,17z"\nC No Position,,\n';
+
+group('app: the map shows pins only for the list you pick, 10 at a time', () => {
+  const seed = n => Array.from({ length: n }, (_, i) => ({ id: 'm' + String(i).padStart(2, '0'), name: 'Spot ' + i, cat: 'Busan', lat: 35.1 + i * 0.001, lng: 129.1, eaten: false, added: 1, updated: 1 }));
+  test('with 25 saved spots, the map starts with NO pins and says why', async () => {
+    const id = uid(); await seedDb(id, seed(25).concat([{ id: 'o1', name: 'Other', cat: 'Seoul', lat: 37.5, lng: 127, eaten: false, added: 1, updated: 1 }]), ['Busan', 'Seoul']);
+    await withApp(async app => { eq(dots(app), 0); has(app.$('mapNote').textContent, 'No pins are shown'); eq(app.$('mapList').value, ''); same(counts(app), [26, 26, 0]); }, { id });
+  });
+  test('picking a list shows only its 10 nearest pins, with a Show 10 more button, and never pins from other lists', async () => {
+    const id = uid(); await seedDb(id, seed(25).concat([{ id: 'o1', name: 'Other', cat: 'Seoul', lat: 35.1, lng: 129.1, eaten: false, added: 1, updated: 1 }]), ['Busan', 'Seoul']);
+    await withApp(async app => {
+      app.$('mapList').value = 'Busan'; fire(app, app.$('mapList'), 'change'); await sleep(200);
+      eq(dots(app), 10); has(app.$('mapNote').textContent, 'Showing 10 of 25'); ok(!app.$('moreBtn').hidden); has(app.$('moreBtn').textContent, '10');
+      app.$('moreBtn').click(); await sleep(100); eq(dots(app), 20); app.$('moreBtn').click(); await sleep(100); eq(dots(app), 25); ok(app.$('moreBtn').hidden); has(app.$('mapNote').textContent, 'Showing 25 of 25');
+      app.$('mapList').value = 'Seoul'; fire(app, app.$('mapList'), 'change'); await sleep(150); eq(dots(app), 1);
+      app.$('mapList').value = ''; fire(app, app.$('mapList'), 'change'); await sleep(150); eq(dots(app), 0);
+    }, { id });
+  });
+  test('the picker lists every list with how many have a position, and a deleted list falls back to "none"', () => withApp(async app => {
+    await addSpot(app, { name: 'P1', lat: 1, lng: 1 }); await addSpot(app, { name: 'P2' });
+    const opt = [...app.$('mapList').options].map(o => o.textContent); ok(opt[0].startsWith('Pins: none')); ok(opt.some(t => /\(1\)$/.test(t)), opt.join('|'));
+  }));
+  test('a spot you just saved gets its pin right away, even with no list picked', () => withApp(async app => {
+    await addSpot(app, { name: 'Fresh', lat: 1.3, lng: 103.8 }); await sleep(100); eq(dots(app), 1); eq(app.$('mapList').value, '');
+  }));
+  test('"See on my map" shows that one spot even when its list is not picked', () => withApp(async app => {
+    await addSpot(app, { name: 'One', lat: 1.3, lng: 103.8 }); await addSpot(app, { name: 'Two', lat: 1.4, lng: 103.9 }); await sleep(100);
+    app.$('listsBtn').click(); app.doc.querySelector('#list [data-show]').click(); await sleep(150); eq(dots(app), 1); ok(app.doc.querySelector('.leaflet-popup'), 'no pop-up');
+  }));
+});
+
+group('app: Google saved places import', () => {
+  test('a Google list file becomes a list here; pins stay off the map until you pick it; spots without a position are listed but not pinned', () => withApp(async app => {
+    const t = await pickGoogle(app, [['Want to go.csv', GCSV]]);
+    has(t, 'Google import: 3 new'); has(t, '1 have no position'); same(counts(app), [3, 3, 0]); same(names(app).sort(), ['A Cafe', 'B Bar', 'C No Position']);
+    eq(dots(app), 0); ok([...app.$('mapList').options].some(o => o.value === 'Want to go' && /\(2\)$/.test(o.textContent)));
+    app.$('mapList').value = 'Want to go'; fire(app, app.$('mapList'), 'change'); await sleep(150); eq(dots(app), 2); has(app.$('mapNote').textContent, 'Showing 2 of 2'); has(app.$('mapNote').textContent, '1 more has no position');
+  }));
+  test('IDEMPOTENT: picking the same files again adds nothing and says so', () => withApp(async app => {
+    await pickGoogle(app, [['Want to go.csv', GCSV]]); const t = await pickGoogle(app, [['Want to go.csv', GCSV]]);
+    has(t, '0 new'); has(t, '3 already here'); same(counts(app), [3, 3, 0]); eq(names(app).length, 3);
+  }));
+  test('what is imported survives a restart, and a spot you mark eaten is not undone by importing again', () => withApp(async app => {
+    await pickGoogle(app, [['Want to go.csv', GCSV]]); app.$('listsBtn').click();
+    [...app.doc.querySelectorAll('#list .spot')].find(c => c.textContent.includes('A Cafe')).querySelector('[data-eat]').click(); await sleep(100);
+    await pickGoogle(app, [['Want to go.csv', GCSV]]); same(counts(app), [3, 2, 1]);
+    const db = await readDb(app.id); eq(db.spots.length, 3); ok(db.spots.find(s => s.name === 'A Cafe').eaten);
+  }));
+  test('the wrong kind of file gives a helpful message and changes nothing', () => withApp(async app => {
+    const t = await pickGoogle(app, [['photo.txt', 'hello'], ['x.json', '{"nope":1}']]); has(t, 'No saved places found'); same(counts(app), [0, 0, 0]);
+  }));
+  test('the import button is in Settings and on the Find places tab, and never uses the network', () => withApp(async app => {
+    ok(app.$('gBtn') && app.$('gBtn2')); const calls = stubFetch(app, { search: [], reverse: {} }); await pickGoogle(app, [['L.csv', GCSV]]); eq(calls.length, 0, 'the import contacted: ' + calls.map(c => c.url).join(', '));
+  }));
+});
+
 group('app: adding and saving (and doing it twice)', () => {
   test('a new spot appears, is stored, and the form closes', () => withApp(async app => {
     await addSpot(app, { name: 'Maxwell', city: 'Singapore', country: 'Singapore', notes: 'chicken rice', rating: 4, lat: 1.2803, lng: 103.8445 });

@@ -1,7 +1,7 @@
 'use strict';
 /* YUMMIZZ: the screen. All the "thinking" (cleaning data, links, distances, backups) is in logic.js so it can be checked on its own. */
 (() => {
-const { UNC, DEF_CATS, esc, txt, hasLL, safeLink, clean, allCats, catExists, hintFor, km, fmtKm, links, parseLink, gpsFromBytes, matches, compare, planRestore } = FoodLogic;
+const { UNC, DEF_CATS, esc, txt, hasLL, safeLink, clean, allCats, catExists, hintFor, km, fmtKm, links, parseLink, gpsFromBytes, matches, compare, planRestore, pickPins, parseGoogleSaved } = FoodLogic;
 const $ = id => document.getElementById(id);
 
 // The independent checker opens this page with ?testdb=abc123 so it works in a throw-away database and never touches your real spots.
@@ -13,10 +13,13 @@ const LS_BACKUP = TEST ? 'foodspots.test.lastBackup.' + TEST : 'foodspots.lastBa
 let spots = [], cats = [...DEF_CATS], status = 'all', editing = null, photoBlob = null, photoRemoved = false;
 let openCat = null, here = null, sortNear = false, map = null, layer = null, prevUrl = '', pendingBackup = null;
 let you = null, youAcc = null, photoGps = null, pinOn = false, focusId = null, lastPinAt = 0;
+// Which spots have pins on the map: none until you pick a list, then at most `mapLimit` of that list (the ones nearest the middle of
+// the map). `spotlight` is one extra spot shown on purpose (the one you just saved, or "See on my map").
+let mapList = '', mapLimit = 10, spotlight = null, lastSig = '', popupOpen = false;
 const markers = new Map(); // spot id -> its dot on the map
 const urls = new Map();
 
-const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2800); };
+const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, Math.min(9000, Math.max(2800, t.length * 55))); };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const catTaken = (v, except) => catExists(spots, cats, v, except);
 const allLists = () => allCats(spots, cats);
@@ -122,7 +125,7 @@ function render() {
     }).join('');
   }
   $('list').innerHTML = html || '<p class="empty">No spots yet. Press and hold the map, tap “+ Add spot”, or use “Find places”.</p>';
-  refreshMarkers();
+  fillMapList(); refreshMarkers(true);
 }
 // Opens the lists. A number box passes its own filter ("try", "done", "all") and clears the search, so what you see matches the number you tapped.
 function openLists(st) {
@@ -150,12 +153,33 @@ function ensureMap() {
   layer = L.layerGroup().addTo(map);
   map.setView(HOME, 11, { animate: false });
   bindLongPress();
+  // the note under the map changes length, which resizes the map: tell the map, or taps land in the wrong place
+  if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize({ animate: false })).observe($('map'));
+  map.on('popupopen', () => { popupOpen = true; }); map.on('popupclose', () => { popupOpen = false; });
+  let t = 0; // moving the map picks the pins nearest its new middle (not while a pop-up is open, which would close it)
+  map.on('moveend', () => { if (!mapList || popupOpen) return; clearTimeout(t); t = setTimeout(() => refreshMarkers(false), 200); });
   return true;
 }
-function refreshMarkers() {
+// The "Pins:" picker above the map. Rebuilt whenever lists change; falls back to "none" if the picked list is gone.
+function fillMapList() {
+  const sel = $('mapList'), names = allLists();
+  if (mapList && !names.includes(mapList)) { mapList = ''; spotlight = null; }
+  sel.innerHTML = '<option value="">Pins: none (pick a list)</option>' + names.map(c => `<option value="${esc(c)}"${c === mapList ? ' selected' : ''}>${esc(c)} (${spots.filter(s => (s.cat || UNC) === c && hasLL(s)).length})</option>`).join('');
+  sel.value = mapList;
+}
+function refreshMarkers(force) {
   if (!map) return;
-  layer.clearLayers(); markers.clear();
-  spots.filter(hasLL).forEach(s => {
+  const r = mapList ? pickPins(spots, mapList, map.getCenter(), mapLimit) : { shown: [], total: 0, unplaced: 0 };
+  const sp = spotlight && spots.find(s => s.id === spotlight && hasLL(s));
+  const show = sp && !r.shown.includes(sp) ? [...r.shown, sp] : r.shown;
+  $('moreBtn').hidden = !(mapList && r.shown.length < r.total); $('moreBtn').textContent = 'Show ' + Math.min(10, r.total - r.shown.length) + ' more';
+  $('mapNote').textContent = !mapList ? 'No pins are shown. Pick a list above to see its spots. Press and hold the map to add a spot.'
+    : `Showing ${r.shown.length} of ${r.total} in “${mapList}”${r.shown.length < r.total ? ' (nearest to the middle of the map)' : ''}.${r.unplaced ? ' ' + r.unplaced + ' more ' + (r.unplaced === 1 ? 'has' : 'have') + ' no position.' : ''} Red: to try. Green: eaten.`;
+  map.invalidateSize({ animate: false }); // the note may have changed the map's height just now; measure right away
+  const sig = show.map(s => s.id + (s.eaten ? 'e' : 't')).join(',');
+  if (!force && sig === lastSig) return;
+  lastSig = sig; layer.clearLayers(); markers.clear();
+  show.forEach(s => {
     const m = L.circleMarker([s.lat, s.lng], { radius: 9, weight: 2, color: '#fff', fillColor: s.eaten ? '#2f8f4e' : '#d7392b', fillOpacity: 1 }).addTo(layer);
     const div = document.createElement('div');
     const b = document.createElement('b'); b.textContent = s.name; div.append(b);
@@ -183,8 +207,18 @@ function applyFocus() {
   const m = focusId && markers.get(focusId); focusId = null;
   if (m && map) map.setView(m.getLatLng(), Math.max(map.getZoom() || 0, 16), { animate: false });
 }
+$('mapList').onchange = () => {
+  mapList = $('mapList').value; mapLimit = 10; spotlight = null;
+  if (!ensureMap()) return;
+  const pts = mapList ? spots.filter(s => (s.cat || UNC) === mapList && hasLL(s)).map(s => [s.lat, s.lng]) : []; // look at the whole list first, then show its 10 nearest
+  if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15, animate: false });
+  refreshMarkers(true);
+};
+$('moreBtn').onclick = () => { mapLimit += 10; refreshMarkers(true); };
 function showOnMap(id) {
   closeLists(); showTab('map');
+  if (!ensureMap()) return;
+  spotlight = id; refreshMarkers(true); // this one spot gets a pin even when its list is not picked
   const m = markers.get(id); if (!m || !map) return;
   map.setView(m.getLatLng(), Math.max(map.getZoom() || 0, 17), { animate: false }); m.openPopup();
 }
@@ -436,7 +470,7 @@ async function saveForm(name) {
   try {
     await putSpot(s);
     dropUrl(s.id);
-    const isNew = !editing;
+    const isNew = !editing; if (isNew && hasLL(s)) spotlight = s.id; // a spot you just saved gets a pin right away
     const i = spots.findIndex(x => x.id === s.id); if (i >= 0) spots[i] = s; else spots.push(s);
     openCat = s.cat || UNC; closeEdit(); render();
     if (isNew && hasLL(s)) { focusId = s.id; if (!$('v-map').hidden && !$('lists').classList.contains('on')) applyFocus(); }
@@ -578,22 +612,44 @@ $('exportBtn').onclick = async () => {
   } catch (err) { pendingBackup = null; btn.textContent = 'Save backup file'; toast('Backup failed: ' + (err.message || err)); }
 };
 $('importBtn').onclick = () => $('importFile').click();
+// Stores what a restore plan says (shared by "Restore from backup" and the Google import). Returns the counts.
+async function applyPlan(plan) {
+  let added = 0, updated = 0, skipped = plan.skipped;
+  for (const s of plan.upserts) {
+    try {
+      await putSpot(s); dropUrl(s.id);
+      const i = spots.findIndex(x => x.id === s.id);
+      if (i >= 0) { spots[i] = s; updated++; } else { spots.push(s); added++; }
+    } catch (err) { skipped++; }
+  }
+  cats = plan.cats; await putCats(); renderCats(); render();
+  return { added, updated, skipped };
+}
 $('importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const plan = planRestore(spots, cats, JSON.parse(await f.text()));
     if (!plan.ok) throw new Error(plan.error);
-    let added = 0, updated = 0, skipped = plan.skipped;
-    for (const s of plan.upserts) {
-      try {
-        await putSpot(s); dropUrl(s.id);
-        const i = spots.findIndex(x => x.id === s.id);
-        if (i >= 0) { spots[i] = s; updated++; } else { spots.push(s); added++; }
-      } catch (err) { skipped++; }
-    }
-    cats = plan.cats; await putCats(); renderCats(); render();
+    const { added, updated, skipped } = await applyPlan(plan);
     toast(`Restored: ${added} new, ${updated} updated` + (plan.unchanged ? `, ${plan.unchanged} already up to date` : '') + (skipped ? `, ${skipped} skipped (unreadable)` : ''));
   } catch (err) { toast('Restore failed: ' + (err.message || err)); }
+  e.target.value = '';
+});
+
+/* ---------- import from Google Maps saved places (files from Google Takeout; read here, nothing is uploaded) ---------- */
+$('gBtn').onclick = () => $('gFile').click();
+$('gBtn2').onclick = () => $('gFile').click();
+$('gFile').addEventListener('change', async e => {
+  const files = [...e.target.files].slice(0, 60);
+  try {
+    const read = [];
+    for (const f of files) if (f.size <= 25e6) read.push({ name: f.name, text: await f.text() });
+    const g = parseGoogleSaved(read);
+    if (!g.found) { toast('No saved places found in those files. Pick the .csv files from the "Saved" folder, or "Saved Places.json".'); return; }
+    const plan = planRestore(spots, cats, g.backup), { added, skipped } = await applyPlan(plan);
+    toast(`Google import: ${added} new` + (plan.unchanged ? `, ${plan.unchanged} already here` : '') + (skipped + g.skippedRows ? `, ${skipped + g.skippedRows} skipped` : '') +
+      (g.noPosition ? `. ${g.noPosition} have no position (Google leaves it out of list files): they show in your lists, not on the map.` : '.') + (g.skippedFiles.length ? ` Ignored: ${g.skippedFiles.slice(0, 3).join(', ')}.` : ''));
+  } catch (err) { toast('Import failed: ' + (err.message || err)); }
   e.target.value = '';
 });
 

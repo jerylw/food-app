@@ -33,6 +33,14 @@ food app/
 - "Locate me" shows your blue dot once. There is no live tracking.
 - Spots: name, category, city, country, address, position, 1-5 stars, price, notes, optional Google Maps link, eaten
   tick, photo (shrunk to 1400 px, saved without its location tag).
+- The map starts with **no pins**. Pick a list in the "Pins" menu above the map and it shows that list's 10 spots
+  nearest the middle of the map ("Show 10 more" adds more). A spot you just saved, or "See on my map", gets a pin on
+  its own. This keeps a crowded area from becoming a wall of pins.
+- **Import from Google Maps** (Menu, or the Find places tab): Google does not let apps read your saved places, but you
+  can export them from takeout.google.com ("Saved" and "Maps (your places)"). Pick the `.csv` files (one per Google
+  list) and/or `Saved Places.json`. Each Google list becomes a list here. Files are read on the phone, nothing is
+  uploaded, and importing the same files again adds nothing twice. Google's list CSVs often have no coordinates, so
+  those spots appear in your lists but only get pins once you open them in Google Maps and paste the link, or edit them.
 - Each saved spot shows three buttons: the **eaten tick**, **Directions** (opens the individual maps: your own map,
   Google, Google directions, Apple, plus Naver/Kakao in Korea and Amap in China) and **Settings** (Share, Edit).
 - "Fill address from location" and "Use photo location" help fill in the form.

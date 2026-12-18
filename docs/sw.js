@@ -4,7 +4,7 @@
 // Updating the app: you do not edit the version below by hand. Run tools\stamp.bat after changing any file: it works out a
 // short code from the files themselves and writes it here. The phone sees a new code, downloads every file fresh in the
 // background, and switches over the next time you open the app. (The checker in /tests fails if you forget.)
-const CACHE = 'foodspots-94a6a979';
+const CACHE = 'foodspots-bd975e8e';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/logic.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/LEAFLET-LICENSE'];
 
 self.addEventListener('install', e => {

@@ -29,6 +29,9 @@ header h1{font-size:28px;letter-spacing:.05em}
 .maptools button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;font-size:15px;padding:0 6px;white-space:nowrap}
 .maptools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .maptools button:disabled{opacity:.6}
+.pickrow{flex:none;display:flex;gap:8px;padding:0 16px 8px}
+.pickrow select{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 10px}
+.pickrow button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;padding:0 12px;white-space:nowrap}
 .mapwrap{position:relative;flex:1;min-height:180px;isolation:isolate}
 #map{position:absolute;inset:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #v-map>.hint{flex:none;padding:0 16px;margin:4px auto}

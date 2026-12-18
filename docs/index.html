@@ -32,6 +32,7 @@
 
 <section id="v-map">
   <div class="maptools wrap"><button id="locBtn">Locate me</button><button id="pinMineBtn">Pin my location</button><button id="pinBtn" aria-pressed="false">Drop pin</button></div>
+  <div class="pickrow wrap"><select id="mapList" aria-label="Which list to show on the map"></select><button id="moreBtn" hidden>Show 10 more</button></div>
   <div class="mapwrap">
     <div id="map"></div>
     <div id="pin" hidden aria-hidden="true"></div>
@@ -40,7 +41,7 @@
       <div class="row"><button type="button" id="pinCancel">Cancel</button><button type="button" id="pinSave" class="pri">Use this spot</button></div>
     </div>
   </div>
-  <p class="hint wrap">Press and hold the map to add a spot there. Red: to try. Green: eaten. Blue: you.</p>
+  <p class="hint wrap" id="mapNote"></p>
 </section>
 
 <section id="v-find" hidden><div class="wrap pad">
@@ -48,6 +49,7 @@
   <label class="check small"><input type="checkbox" id="findNear"> Search near my location</label>
   <div id="findRes"></div>
   <p class="hint">Search uses OpenStreetMap (free, no account). Small stalls may be missing: then add the spot by hand or paste a Google Maps link. Place data © OpenStreetMap contributors.</p>
+  <p class="hint">Already saved places in Google Maps? <button class="linkbtn" id="gBtn2">Import them from a Google export</button></p>
 </div></section>
 
 <nav class="dock" aria-label="Your lists"><div class="wrap dockrow">
@@ -123,6 +125,10 @@
   <div class="catlist" id="catList"></div>
   <div class="catlist"><div><input type="text" id="catNew" placeholder="New category" aria-label="New category"><button id="catAdd">Add</button></div></div>
   <p class="hint">Deleting a category moves its spots to "Uncategorised".</p>
+  <h3>Import from Google Maps</h3>
+  <p class="hint">Google will not let an app read your saved places directly, but you can export them: 1) on a computer open takeout.google.com and tick "Saved" and "Maps (your places)", 2) download and unzip the file, 3) pick the .csv files (and Saved Places.json) here. Each Google list becomes a list here. The files are read on this phone and nothing is uploaded. Importing the same files again adds nothing twice.</p>
+  <div class="row"><button id="gBtn">Import Google saved places</button></div>
+  <input type="file" id="gFile" accept=".csv,.json,text/csv,application/json" multiple aria-label="Google saved places files" hidden>
   <h3>Backup</h3>
   <p class="hint" id="backupInfo"></p>
   <div class="row"><button id="exportBtn" class="pri">Save backup file</button><button id="importBtn">Restore from backup</button></div>
